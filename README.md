@@ -107,7 +107,7 @@ Aplikasi web dan API hub LLM aman berbasis **Laravel 11**, **Laravel Sanctum**, 
 
 1. **Clone repository dan masuk ke direktori proyek:**
    ```powershell
-   cd PBKK-Tugas-11
+   cd PBKK-Tugas-12
    ```
 
 2. **Install dependency backend & frontend:**
