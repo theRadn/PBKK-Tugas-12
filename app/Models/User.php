@@ -42,6 +42,24 @@ class User extends Authenticatable
         return $this->hasMany(ChatLog::class);
     }
 
+    /** @return HasMany<Conversation, $this> */
+    public function conversations(): HasMany
+    {
+        return $this->hasMany(Conversation::class);
+    }
+
+    /** @return HasMany<ChatMessage, $this> */
+    public function chatMessages(): HasMany
+    {
+        return $this->hasMany(ChatMessage::class);
+    }
+
+    /** @return HasMany<FileScan, $this> */
+    public function fileScans(): HasMany
+    {
+        return $this->hasMany(FileScan::class);
+    }
+
     /**
      * Get the projects for the user.
      *

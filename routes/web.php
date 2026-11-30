@@ -1,12 +1,14 @@
 <?php
 
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\PageController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/chat', 'chat')->name('chat');
 
-Route::redirect('/', '/chat');
+// Livewire AI workspace (session auth via the Breeze login controllers).
+Route::view('/workspace', 'workspace')->middleware('auth')->name('workspace');
+Route::redirect('/dashboard', '/workspace')->name('dashboard');
+
+Route::redirect('/', '/workspace');
 
 Route::get('/login', fn () => view('auth.login'))
     ->middleware('guest')
