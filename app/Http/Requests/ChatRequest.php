@@ -18,7 +18,7 @@ class ChatRequest extends FormRequest
         return [
             'prompt' => ['required', 'string', 'max:1000'],
             'stream' => ['sometimes', 'boolean'],
-            'provider' => ['sometimes', Rule::in(['ollama', 'senopati'])],
+            'provider' => ['sometimes', Rule::in(['ollama', 'senopati', 'gemini'])],
             'session_id' => ['sometimes', 'nullable', 'uuid'],
         ];
     }

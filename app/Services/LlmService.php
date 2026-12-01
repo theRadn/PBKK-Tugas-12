@@ -14,50 +14,76 @@ class LlmService
      * Both modes consume the real upstream stream. Never simulate streaming by
      * splitting a completed answer. Fall back only before any answer is emitted.
      *
-     * @param array<int, array{role: string, content: string}> $history
+     * @param  array<int, array{role: string, content: string}>  $history
      * @return Generator<int, array<string, mixed>>
      */
     public function stream(string $prompt, ?string $provider = null, array $history = []): Generator
     {
         $provider ??= (string) config('llm.provider');
-        $emitted = false;
-        try {
-            foreach ($this->readProvider($provider, $prompt, $history) as $event) {
-                if ($event['type'] === 'delta' && $event['text'] !== '') {
-                    $emitted = true;
-                }
-                yield $event + ['fallback_used' => false];
-            }
-        } catch (Throwable $exception) {
-            if ($provider !== 'ollama' || ! config('llm.fallback_enabled') || $emitted) {
-                throw $exception;
+        $chain = $this->chain($provider);
+
+        foreach ($chain as $attempt => $current) {
+            $isFallback = $attempt > 0;
+            if ($isFallback) {
+                yield ['type' => 'fallback', 'provider' => $current, 'fallback_used' => true];
             }
 
-            // Do not log prompts, credentials, URLs, or upstream error bodies.
-            Log::warning('Ollama unavailable; switching to Senopati.', ['exception_type' => $exception::class]);
-            yield ['type' => 'fallback', 'provider' => 'senopati', 'fallback_used' => true];
-            foreach ($this->readProvider('senopati', $prompt, $history) as $event) {
-                yield $event + ['fallback_used' => true];
+            $emitted = false;
+            try {
+                foreach ($this->readProvider($current, $prompt, $history) as $event) {
+                    if ($event['type'] === 'delta' && $event['text'] !== '') {
+                        $emitted = true;
+                    }
+                    yield $event + ['fallback_used' => $isFallback];
+                }
+
+                return;
+            } catch (Throwable $exception) {
+                // Never switch mid-answer, and stop when the chain is exhausted.
+                if ($emitted || $attempt === array_key_last($chain)) {
+                    throw $exception;
+                }
+
+                // Do not log prompts, credentials, URLs, or upstream error bodies.
+                Log::warning("LLM provider {$current} unavailable; trying the next one.", [
+                    'exception_type' => $exception::class,
+                ]);
             }
         }
     }
 
     /**
-     * @param array<int, array{role: string, content: string}> $history
+     * The chosen provider first, then the rest of LLM_FALLBACK_ORDER.
+     *
+     * @return list<string>
+     */
+    private function chain(string $provider): array
+    {
+        if (! config('llm.fallback_enabled')) {
+            return [$provider];
+        }
+
+        $order = array_map('trim', explode(',', (string) config('llm.fallback_order')));
+
+        return array_values(array_unique([$provider, ...array_filter($order)]));
+    }
+
+    /**
+     * @param  array<int, array{role: string, content: string}>  $history
      * @return Generator<int, array<string, mixed>>
      */
     private function readProvider(string $provider, string $prompt, array $history = []): Generator
     {
-        if (! in_array($provider, ['ollama', 'senopati'], true)) {
+        if (! in_array($provider, ['ollama', 'senopati', 'gemini'], true)) {
             throw new RuntimeException('Unsupported provider.');
         }
 
         $ollama = $provider === 'ollama';
         $model = (string) config("llm.$provider.model");
         $url = $ollama ? rtrim((string) config('llm.ollama.url'), '/').'/api/chat'
-            : (string) config('llm.senopati.url');
+            : (string) config("llm.$provider.url");
 
-        if ($url === '' || $model === '' || (! $ollama && ! config('llm.senopati.key'))) {
+        if ($url === '' || $model === '' || (! $ollama && ! config("llm.$provider.key"))) {
             throw new RuntimeException('Provider configuration is incomplete.');
         }
 
@@ -66,7 +92,7 @@ class LlmService
             ->timeout((int) config('llm.timeout'))
             ->withOptions(['stream' => true, 'read_timeout' => (int) config('llm.timeout')]);
         if (! $ollama) {
-            $client = $client->withToken((string) config('llm.senopati.key'));
+            $client = $client->withToken((string) config("llm.$provider.key"));
         }
 
         $messages = [

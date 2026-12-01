@@ -9,7 +9,7 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.ts', 'resources/js/chat-hub.js'],
+            input: ['resources/css/app.css', 'resources/js/app.ts', 'resources/js/chat-hub.js', 'resources/js/workspace.js'],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {

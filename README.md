@@ -1,3 +1,30 @@
+# Secure & Reactive AI Chat Hub — Tugas 12 (Livewire)
+
+Frontend chat reaktif berbasis **Laravel Livewire 4** di atas API hub Pertemuan 11. Buka **`/workspace`** setelah login.
+
+| Kriteria | Implementasi |
+| :--- | :--- |
+| **Komponen kembar Livewire** | `ConversationSidebar` (daftar obrolan), `ChatBox` (balon chat), `CodePanel` (panel kode), `FileScanner` (scan file) di `app/Livewire/Workspace/`. Saling berkomunikasi lewat `dispatch()` dan `#[On]`: `conversation-selected`, `conversation-new`, `conversation-updated`, `show-code`, `use-prompt`. |
+| **Autentikasi sesi** | Route `/workspace` memakai middleware `auth` (controller login Breeze). Semua query lewat `Auth::user()->conversations()`, dan ID di komponen memakai `#[Locked]`, jadi user tidak bisa membuka obrolan milik user lain. |
+| **Proteksi loading** | Tombol kirim memakai `wire:loading.attr="disabled"` + `wire:target="send,generate,…"` **dan** `@disabled($pendingPrompt)` dari server; `send()` juga menolak kiriman kedua selama AI menjawab. |
+| **Database** | Tabel `conversations` dan `chat_messages` (model `ChatMessage`, kolom `role`, `content`, `model`, `provider`, `tokens`), terikat ke `user_id`. Prompt disimpan dulu, lalu jawaban AI. |
+| **Koneksi LLM** | Memakai `LlmService` (Ollama → fallback Senopati) di dalam `try/catch`; jika gagal, tampil pesan error + tombol **Coba lagi**, aplikasi tidak crash. |
+| **Challenge 1** | Jawaban mengalir per token secara nyata dengan `wire:stream` + kursor ketik berkedip. |
+| **Challenge 2** | Panel kanan mendeteksi blok ```` ```lang ```` di jawaban AI, menampilkan dengan highlight.js, tab per blok, tombol salin, dan pratinjau HTML (iframe sandbox). |
+| **Challenge 3** | Komponen `FileScanner` (sidebar bawah): upload file kode → `ScanFileJob` di queue memindai baris demi baris (secret, sisa debug, TODO, SQL mentah, baris terlalu panjang) dan menulis progres ke tabel `file_scans`. UI memakai `wire:poll.1s` **hanya selama scan aktif** untuk progress bar dan log; hasilnya bisa dikirim ke chat via event `use-prompt`. |
+
+**Menjalankan (MySQL):**
+```bash
+sudo apt install php8.5-mysql   # driver PDO MySQL
+cp .env.example .env && php artisan key:generate   # isi DB_* & kunci LLM
+php artisan migrate --seed
+npm ci && npm run build
+composer run dev   # server (--no-reload, 4 worker) + queue worker untuk scan file + Vite
+```
+Akun demo: `mahasiswa@its.ac.id` / `password`. Tes: `php artisan test --filter=WorkspaceTest`.
+
+---
+
 # Secure LLM Chat API Hub — PBKK ITS
 
 Aplikasi web dan API hub LLM aman berbasis **Laravel 11**, **Laravel Sanctum**, **Senopati AI ITS / Ollama**, dan **SQLite Relasional**. Memenuhi seluruh ketentuan tugas mata kuliah Pemrograman Berbasis Kerangka Kerja (PBKK) ITS.
